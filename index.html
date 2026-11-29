@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CURSE COMBAT — Simulador de Batalha Jujutsu Kaisen</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel, Rajdhani & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <!-- FontAwesome for crisp icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Firebase SDKs (Versão Compat/Namespace - Igual ao Dragon Ball All-Time) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Cinzel', 'serif'],
+            tech: ['Rajdhani', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#08090e',
+            panel: '#10131c',
+            panelLight: '#171b27',
+            cursedPurple: '#8b5cf6',
+            cursedBlue: '#06b6d4',
+            crimson: '#ef4444',
+            gold: '#f59e0b',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #07080c;
+      --card-bg: #0f121b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-obsidian);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(139, 92, 246, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.04) 0%, transparent 60%);
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0d14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #282f44;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #6d28d9;
+    }
+
+    /* Rarity Borders & Glows */
+    .rarity-comum {
+      border-color: rgba(148, 163, 184, 0.35);
+      box-shadow: 0 4px 20px -4px rgba(148, 163, 184, 0.12);
+    }
+    .rarity-raro {
+      border-color: rgba(6, 182, 212, 0.6);
+      box-shadow: 0 4px 24px -4px rgba(6, 182, 212, 0.25), inset 0 0 12px rgba(6, 182, 212, 0.08);
+    }
+    .rarity-lendario {
+      border-color: rgba(245, 158, 11, 0.75);
+      box-shadow: 0 4px 28px -3px rgba(245, 158, 11, 0.32), 0 0 15px rgba(139, 92, 246, 0.22), inset 0 0 15px rgba(245, 158, 11, 0.1);
+    }
+
+    /* Rarity Select Styling */
+    .select-comum { color: #cbd5e1; border-color: #475569; }
+    .select-raro { color: #22d3ee; border-color: #0891b2; }
+    .select-lendario { color: #fbbf24; border-color: #d97706; }
+
+    /* 2:1 Aspect Ratio Portrait Container */
+    .portrait-2x1 {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      overflow: hidden;
+      background: linear-gradient(135deg, #131726 0%, #090b10 100%);
+    }
+
+    /* Cursed Energy Orbs */
+    .ce-orb {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .ce-orb:hover {
+      transform: scale(1.2);
+    }
+    .ce-orb.active-player {
+      background: radial-gradient(circle at 30% 30%, #67e8f9, #0284c7 70%, #1e3a8a);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.85);
+      border-color: #a5f3fc;
+    }
+    .ce-orb.active-enemy {
+      background: radial-gradient(circle at 30% 30%, #f87171, #dc2626 70%, #7f1d1d);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+      border-color: #fecaca;
+    }
+
+    /* Combat Animations */
+    @keyframes hitShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      15% { transform: translate3d(-7px, 2px, 0) rotate(-1deg); }
+      30% { transform: translate3d(7px, -2px, 0) rotate(1deg); }
+      45% { transform: translate3d(-5px, -1px, 0); }
+      60% { transform: translate3d(5px, 1px, 0); }
+      75% { transform: translate3d(-2px, 0, 0); }
+    }
+
+    @keyframes hitFlashRed {
+      0% { background-color: rgba(239, 68, 68, 0.45); }
+      100% { background-color: transparent; }
+    }
+
+    @keyframes hitFlashCrit {
+      0% { background-color: rgba(245, 158, 11, 0.55); }
+      100% { background-color: transparent; }
+    }
+
+    @keyframes healPulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      50% { box-shadow: 0 0 24px 6px rgba(16, 185, 129, 0.45); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    @keyframes attackLungeUp {
+      0% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-10px) scale(1.02); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @keyframes attackLungeDown {
+      0% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(10px) scale(1.02); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @keyframes floatDamage {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.85);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -14px) scale(1.15);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -48px) scale(0.95);
+      }
+    }
+
+    .anim-shake {
+      animation: hitShake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+    }
+    .anim-flash-red::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      animation: hitFlashRed 0.45s ease-out forwards;
+      z-index: 30;
+    }
+    .anim-flash-crit::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      animation: hitFlashCrit 0.55s ease-out forwards;
+      z-index: 30;
+    }
+    .anim-heal {
+      animation: healPulse 0.6s ease-out;
+    }
+    .anim-lunge-up {
+      animation: attackLungeUp 0.32s ease-out;
+    }
+    .anim-lunge-down {
+      animation: attackLungeDown 0.32s ease-out;
+    }
+
+    .floating-number {
+      position: absolute;
+      left: 50%;
+      top: 28%;
+      z-index: 50;
+      pointer-events: none;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 800;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 1);
+      animation: floatDamage 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+    }
+
+    /* Dead / Knocked Out Card State */
+    .card-ko {
+      filter: grayscale(0.85) brightness(0.65);
+    }
+    .card-ko .portrait-2x1::before {
+      content: 'DERROTADO';
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 15, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cinzel', serif;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: #ef4444;
+      font-size: 1.05rem;
+      z-index: 15;
+      text-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
+    }
+
+    /* Hide number input arrows for cleaner compact layout */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Custom Checkbox */
+    .cursed-checkbox {
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      background: #0b0d14;
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .cursed-checkbox:checked {
+      background: #8b5cf6;
+      border-color: #a78bfa;
+      box-shadow: 0 0 8px rgba(139, 92, 246, 0.6);
+    }
+    .cursed-checkbox:checked::before {
+      content: '✓';
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .cursed-checkbox.crit-box:checked {
+      background: #f59e0b;
+      border-color: #fbbf24;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-purple-600 selection:text-white">
+
+  <!-- TOP COMMAND BAR -->
+  <header class="sticky top-0 z-40 bg-[#08090f]/95 backdrop-blur-md border-b border-slate-800/80 shadow-lg shadow-black/50">
+    <div class="max-w-[1650px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-600 via-indigo-700 to-cyan-600 flex items-center justify-center shadow-lg shadow-purple-900/40 border border-purple-400/30">
+          <i class="fa-solid fa-fire-flame-curved text-white text-base"></i>
+        </div>
+        <div>
+          <h1 class="font-display font-black text-lg sm:text-xl tracking-wider bg-gradient-to-r from-white via-purple-200 to-cyan-300 bg-clip-text text-transparent leading-none">
+            CURSE COMBAT
+          </h1>
+          <p class="text-[11px] text-slate-400 tracking-widest uppercase font-tech mt-0.5">
+            Simulador Tático Jujutsu Kaisen
+          </p>
+        </div>
+      </div>
+
+      <!-- Center Turn Controller -->
+      <div class="flex items-center gap-2 bg-[#111522] border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-inner">
+        <span class="text-xs uppercase tracking-wider text-slate-400 font-tech font-bold mr-1">Turno</span>
+        <button id="btn-prev-turn" title="Retroceder Turno" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-purple-700/70 active:scale-95 text-slate-200 flex items-center justify-center transition border border-slate-700">
+          <i class="fa-solid fa-chevron-left text-xs"></i>
+        </button>
+        <div id="turn-display" class="min-w-[2.5rem] text-center font-tech font-bold text-xl text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">
+          1
+        </div>
+        <button id="btn-next-turn" title="Avançar Turno" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-purple-700/70 active:scale-95 text-slate-200 flex items-center justify-center transition border border-slate-700">
+          <i class="fa-solid fa-chevron-right text-xs"></i>
+        </button>
+      </div>
+
+      <!-- Right Status & Reset -->
+      <div class="flex items-center gap-2.5">
+        <div id="sync-status-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/50 border border-emerald-700/50 text-emerald-300 text-xs font-medium" title="Clique para gerenciar ou trocar de sala compartilhada">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <button id="btn-open-room-modal" type="button" class="hover:underline font-semibold flex items-center gap-1">
+            <span id="sync-label">Conectando Sala...</span>
+            <i class="fa-solid fa-users text-[10px] opacity-80"></i>
+          </button>
+          <button id="btn-copy-room" type="button" title="Copiar link direto da sala para enviar a outros jogadores" class="ml-1 px-1.5 py-0.5 rounded bg-emerald-800/60 hover:bg-emerald-700 text-[10px] text-white transition">
+            <i class="fa-solid fa-link"></i>
+          </button>
+        </div>
+
+        <button id="btn-reset-battle" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-red-700 to-rose-800 hover:from-red-600 hover:to-rose-700 active:scale-95 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-red-950/60 border border-red-500/40 transition">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Resetar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN ARENA CONTAINER -->
+  <main class="max-w-[1650px] mx-auto px-3 sm:px-5 py-4 space-y-5">
+
+    <!-- ENEMY TEAM SECTION (TOP) -->
+    <section aria-label="Time dos Inimigos" class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-sm bg-red-500 rotate-45 shadow-[0_0_8px_#ef4444]"></span>
+          <h2 class="font-display font-bold text-sm sm:text-base tracking-wider text-red-400 uppercase">
+            TIME DOS INIMIGOS
+          </h2>
+          <span class="text-xs text-slate-500 hidden md:inline">• Ordem de alvo: 1th → 4th</span>
+        </div>
+
+        <!-- Quick Toggle Enemy Count -->
+        <div class="flex items-center gap-1.5 text-xs text-slate-400 bg-[#0f121b] px-2.5 py-1 rounded-lg border border-slate-800">
+          <span>Inimigos ativos:</span>
+          <button data-enemy-count="1" class="enemy-count-btn px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300">1</button>
+          <button data-enemy-count="2" class="enemy-count-btn px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300">2</button>
+          <button data-enemy-count="3" class="enemy-count-btn px-2 py-0.5 rounded hover:bg-slate-800 text-slate-300">3</button>
+          <button data-enemy-count="4" class="enemy-count-btn px-2 py-0.5 rounded bg-red-600/30 text-red-300 border border-red-500/40 font-bold">4</button>
+        </div>
+      </div>
+
+      <!-- 4 Enemy Cards Grid -->
+      <div id="enemies-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- PLAYER TEAM SECTION (BOTTOM) -->
+    <section aria-label="Time do Jogador" class="space-y-2.5 pt-2">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-sm bg-cyan-400 rotate-45 shadow-[0_0_8px_#22d3ee]"></span>
+          <h2 class="font-display font-bold text-sm sm:text-base tracking-wider text-cyan-300 uppercase">
+            TIME DO JOGADOR
+          </h2>
+          <span class="text-xs text-slate-500 hidden md:inline">• Ordem de formação: 1th → 4th</span>
+        </div>
+      </div>
+
+      <!-- 4 Player Cards Grid -->
+      <div id="players-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- ANALYTICS & UNIVERSAL LOG SECTION -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2">
+      <!-- Player Damage Chart (5 cols on lg) -->
+      <div class="lg:col-span-5 bg-[#0e111a] border border-slate-800/90 rounded-2xl p-4 shadow-xl flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="font-display font-bold text-sm sm:text-base text-cyan-300 tracking-wide flex items-center gap-2">
+              <i class="fa-solid fa-chart-column text-purple-400"></i>
+              Dano Total do Time do Jogador
+            </h3>
+            <p class="text-xs text-slate-400">Acumulado de dano efetivo infringido nos ataques</p>
+          </div>
+          <span id="total-team-damage-badge" class="px-2.5 py-1 rounded-lg bg-purple-950/60 border border-purple-500/30 font-tech font-bold text-sm text-purple-200">
+            Total: 0
+          </span>
+        </div>
+
+        <!-- Custom Animated Bar Chart -->
+        <div id="damage-chart-container" class="space-y-3 my-auto py-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex justify-between items-center text-[11px] text-slate-500">
+          <span>Contabiliza apenas ataques do Time do Jogador</span>
+          <button id="btn-clear-chart" class="text-slate-400 hover:text-cyan-300 transition underline">Zerar gráfico</button>
+        </div>
+      </div>
+
+      <!-- Universal Battle Log (7 cols on lg) -->
+      <div class="lg:col-span-7 bg-[#0e111a] border border-slate-800/90 rounded-2xl p-4 shadow-xl flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-scroll text-amber-400"></i>
+            <h3 class="font-display font-bold text-sm sm:text-base text-slate-100 tracking-wide">
+              Log Universal da Batalha
+            </h3>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+              AO VIVO
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="log-count" class="text-xs text-slate-400 font-tech">1 evento</span>
+            <button id="btn-clear-log" type="button" class="text-xs text-slate-400 hover:text-rose-400 transition underline">Limpar log</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Log Entries Container -->
+        <div id="battle-log-list" class="flex-1 max-h-60 overflow-y-auto space-y-2 pr-1 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CUSTOM MODAL FOR IMAGE UPLOAD / URL / PRESET AVATAR -->
+  <div id="image-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#121622] border border-purple-500/40 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h4 class="font-display font-bold text-base text-white">Imagem do Personagem (2:1)</h4>
+        <button id="close-image-modal" class="text-slate-400 hover:text-white text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Local File Upload Button -->
+      <div class="space-y-2">
+        <label class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-xl border-2 border-dashed border-purple-500/50 bg-purple-950/20 hover:bg-purple-950/35 cursor-pointer transition text-center">
+          <i class="fa-solid fa-cloud-arrow-up text-purple-400 text-xl"></i>
+          <span class="text-xs font-semibold text-white">Carregar imagem do dispositivo</span>
+          <span class="text-[10px] text-slate-400">JPG, PNG ou WebP • Ajustado automaticamente para 2:1</span>
+          <input id="modal-image-file" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <div class="relative flex items-center justify-center">
+        <div class="w-full h-px bg-slate-800"></div>
+        <span class="px-2 bg-[#121622] text-[10px] uppercase text-slate-500">ou URL / Tema</span>
+      </div>
+
+      <div class="space-y-2">
+        <input id="modal-image-url" type="text" placeholder="https://exemplo.com/imagem-2x1.jpg" class="w-full px-3 py-2 rounded-lg bg-[#090b10] border border-slate-700 text-sm text-white focus:outline-none focus:border-purple-500" />
+        <div class="grid grid-cols-4 gap-2 pt-1" id="modal-presets">
+          <!-- Preset gradient themes -->
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btn-remove-img" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Padrão</button>
+        <button id="btn-save-img" class="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM CONFIRMATION MODAL FOR RESET -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#121622] border border-red-500/40 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/40 flex items-center justify-center mx-auto text-red-400 text-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-base text-white">Resetar Batalha?</h4>
+        <p class="text-xs text-slate-400 mt-1">Todos os atributos, vidas, energia amaldiçoada, turnos, gráfico de dano e o log universal voltarão ao estado original.</p>
+      </div>
+      <div class="flex justify-center gap-2.5 pt-1">
+        <button id="cancel-reset-btn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Cancelar</button>
+        <button id="confirm-reset-btn" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white shadow-lg shadow-red-900/40">Confirmar Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TARGET SELECTION MODAL FOR SINGLE-TARGET ATTACKS -->
+  <div id="target-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#121622] border border-purple-500/50 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h4 class="font-display font-bold text-base text-white flex items-center gap-2">
+            <i class="fa-solid fa-crosshairs text-rose-400"></i>
+            Escolher Alvo do Ataque
+          </h4>
+          <p id="target-modal-subtitle" class="text-xs text-slate-400 mt-0.5">Selecione qual oponente receberá o golpe</p>
+        </div>
+        <button id="close-target-modal" type="button" class="text-slate-400 hover:text-white text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="target-modal-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <!-- Populated dynamically with alive and defeated opponents -->
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="cancel-target-modal" type="button" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">
+          Cancelar Ataque
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTIPLAYER ROOM MODAL -->
+  <div id="room-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#121622] border border-emerald-500/40 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h4 class="font-display font-bold text-base text-white flex items-center gap-2">
+          <i class="fa-solid fa-fire text-amber-400"></i>
+          Configuração Firebase Realtime Database
+        </h4>
+        <button id="close-room-modal" class="text-slate-400 hover:text-white text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Cole abaixo o objeto <code class="text-amber-300">firebaseConfig</code> do seu projeto no Firebase Console (ou use a configuração padrão já ativa) para sincronizar todos os usuários simultâneos em tempo real:
+      </p>
+      <div class="space-y-2">
+        <label class="block text-[11px] uppercase tracking-wider text-slate-400 font-tech">Firebase Config (JSON ou JS)</label>
+        <textarea id="firebase-config-textarea" rows="5" placeholder='{"apiKey": "...", "databaseURL": "https://seu-projeto-default-rtdb.firebaseio.com", ...}' class="w-full px-3 py-2 rounded-lg bg-[#090b10] border border-slate-700 text-xs text-emerald-300 font-mono focus:outline-none focus:border-emerald-500"></textarea>
+        <div class="flex justify-between items-center gap-2 pt-1">
+          <button id="btn-reset-firebase-cfg" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition">
+            Usar Padrão
+          </button>
+          <button id="btn-save-firebase-cfg" type="button" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition">
+            Salvar e Conectar
+          </button>
+        </div>
+      </div>
+      <div class="bg-[#090b10] border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+        <span id="room-share-url-text" class="text-[11px] text-slate-400 truncate font-mono"></span>
+        <button id="btn-modal-copy-url" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-emerald-700 text-xs text-white shrink-0 transition">
+          <i class="fa-solid fa-copy mr-1"></i>Copiar Link
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION LOGIC -->
+  <script>
+    /**
+     * CURSE COMBAT — Core Simulation Engine
+     * Sincronização em tempo real via Firebase Realtime Database (compat/namespace)
+     * com atualizações granulares por campo para evitar latência e conflitos.
+     */
+
+    const ORDER_LABELS = ['1th', '2nd', '3rd', '4th'];
+    const GRADES_LIST = ['D', 'D+', 'C', 'C+', 'B', 'B+', 'A', 'A+', 'S'];
+    const GRADE_UNITS = {
+      'D': 1,
+      'D+': 1,
+      'C': 2,
+      'C+': 3,
+      'B': 4,
+      'B+': 5,
+      'A': 6,
+      'A+': 7,
+      'S': 8
+    };
+    const RARITY_MULTIPLIER = {
+      'Comum': 0.05,
+      'Raro': 0.10,
+      'Lendário': 0.15
+    };
+    const BASE_DAMAGE = 200;
+    const BASE_DEFENSE = 100;
+
+    const BANNER_THEMES = [
+      { id: 'cursed-dark', label: 'Energia Obscura', bg: 'linear-gradient(135deg, #0b0e17 0%, #1e1b4b 55%, #0f172a 100%)', icon: 'fa-fire-flame-curved' },
+      { id: 'gojo', label: 'Infinito (Azul/Roxo)', bg: 'linear-gradient(135deg, #090d1e 0%, #1d4ed8 50%, #7e22ce 100%)', icon: 'fa-eye' },
+      { id: 'sukuna', label: 'Santuário Malevolente', bg: 'linear-gradient(135deg, #180609 0%, #991b1b 55%, #450a0a 100%)', icon: 'fa-skull' },
+      { id: 'yuji', label: 'Punho Divergente', bg: 'linear-gradient(135deg, #0f172a 0%, #0e7490 50%, #be123c 100%)', icon: 'fa-hand-fist' },
+      { id: 'megumi', label: 'Dez Sombras', bg: 'linear-gradient(135deg, #050811 0%, #1e293b 50%, #0f766e 100%)', icon: 'fa-wolf-pack-battalion' },
+      { id: 'nobara', label: 'Ressonância', bg: 'linear-gradient(135deg, #1c1017 0%, #b45309 50%, #881337 100%)', icon: 'fa-hammer' },
+      { id: 'mahito', label: 'Transfiguração', bg: 'linear-gradient(135deg, #111827 0%, #4338ca 50%, #374151 100%)', icon: 'fa-hands' },
+      { id: 'jogo', label: 'Chamas do Desastre', bg: 'linear-gradient(135deg, #1c0a00 0%, #ea580c 50%, #b91c1c 100%)', icon: 'fa-volcano' }
+    ];
+
+    // Standardized unit factory: EVERY player & enemy starts with identical base attributes
+    function createStandardUnit(id, team, index) {
+      const defaultName = team === 'player' ? `Jogador ${index + 1}` : `Inimigo ${index + 1}`;
+      return {
+        id,
+        team, // 'player' | 'enemy'
+        index,
+        active: true,
+        name: defaultName,
+        rarity: 'Comum',
+        cursedEnergy: 0,
+        maxVig: 800,
+        currentVig: 800,
+        healValue: 25,
+        healMode: 'percent', // 'percent' | 'flat'
+        dmgGrade: 'D',
+        dmgBonus: 0,
+        dmgMult: 100,
+        isCrit: false,
+        defGrade: 'D',
+        defBonus: 0,
+        defMult: 100,
+        dmgTakenMod: 0,
+        ignoreDef: false,
+        aoeAttack: false,
+        themeId: 'cursed-dark',
+        customImage: '',
+        totalDamageDealt: 0
+      };
+    }
+
+    function getInitialState() {
+      return {
+        turn: 1,
+        enemyCount: 4,
+        lastUpdated: Date.now(),
+        lastEvent: null,
+        players: [
+          createStandardUnit('p0', 'player', 0),
+          createStandardUnit('p1', 'player', 1),
+          createStandardUnit('p2', 'player', 2),
+          createStandardUnit('p3', 'player', 3)
+        ],
+        enemies: [
+          createStandardUnit('e0', 'enemy', 0),
+          createStandardUnit('e1', 'enemy', 1),
+          createStandardUnit('e2', 'enemy', 2),
+          createStandardUnit('e3', 'enemy', 3)
+        ],
+        logs: [
+          {
+            id: 'init-1',
+            turn: 1,
+            time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            type: 'system',
+            text: 'Arena Curse Combat iniciada! Todos os combatentes padronizados e prontos.'
+          }
+        ]
+      };
+    }
+
+    // Configuração do Firebase Realtime Database do projeto Curse Combat
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDbt-vo9gEQSsd0eeqKLHIIy29OJJT7rjY",
+      authDomain: "curse-combat.firebaseapp.com",
+      databaseURL: "https://curse-combat-default-rtdb.firebaseio.com",
+      projectId: "curse-combat",
+      storageBucket: "curse-combat.firebasestorage.app",
+      messagingSenderId: "973863863851",
+      appId: "1:973863863851:web:557258e7072d06bb39cc6e"
+    };
+
+    const FB_CUSTOM_CFG_KEY = 'curse_combat_firebase_config_v1';
+    function loadActiveFirebaseConfig() {
+      try {
+        const saved = localStorage.getItem(FB_CUSTOM_CFG_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    const activeFirebaseConfig = loadActiveFirebaseConfig();
+    if (!firebase.apps.length) {
+      firebase.initializeApp(activeFirebaseConfig);
+    }
+    const db = firebase.database();
+    const stateRef = db.ref('curseCombatState');
+    const battleLogRef = stateRef.child('battleLog');
+
+    const TAB_INSTANCE_ID = Math.random().toString(36).slice(2, 10);
+    let state = getInitialState();
+    let isFirstFirebaseLoad = true;
+    let lastPlayedEventId = null;
+
+    // Monitorar status de conexão com o Firebase Realtime Database
+    db.ref('.info/connected').on('value', (snap) => {
+      const syncLabel = document.getElementById('sync-label');
+      const syncDot = document.getElementById('sync-dot');
+      if (snap.val() === true) {
+        if (syncLabel) syncLabel.textContent = 'Conectado ao Firebase';
+        if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else {
+        if (syncLabel) syncLabel.textContent = 'Reconectando Firebase...';
+        if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+      }
+    });
+
+    // ==========================================
+    // MATHEMATICAL ATTRIBUTE ENGINE
+    // ==========================================
+
+    function calculateTotalDamage(unit) {
+      const units = GRADE_UNITS[unit.dmgGrade] || 1;
+      const rarityPct = RARITY_MULTIPLIER[unit.rarity] || 0.05;
+      // Base 200 increased by (units * rarityPct)
+      const adjustedBase = BASE_DAMAGE * (1 + (units * rarityPct));
+      const bonusFactor = 1 + ((parseFloat(unit.dmgBonus) || 0) / 100);
+      const multFactor = (parseFloat(unit.dmgMult) || 0) / 100;
+      const critFactor = unit.isCrit ? 1.25 : 1.0;
+
+      const total = adjustedBase * bonusFactor * multFactor * critFactor;
+      return Math.max(0, Math.round(total * 10) / 10);
+    }
+
+    function calculateTotalDefense(unit) {
+      const units = GRADE_UNITS[unit.defGrade] || 1;
+      const rarityPct = RARITY_MULTIPLIER[unit.rarity] || 0.05;
+      // Base 100 increased by (units * rarityPct)
+      const adjustedBase = BASE_DEFENSE * (1 + (units * rarityPct));
+      const bonusFactor = 1 + ((parseFloat(unit.defBonus) || 0) / 100);
+      const multFactor = (parseFloat(unit.defMult) || 0) / 100;
+
+      const total = adjustedBase * bonusFactor * multFactor;
+      return Math.max(0, Math.round(total * 10) / 10);
+    }
+
+    function formatNum(val) {
+      return Number.isInteger(val) ? val.toLocaleString('pt-BR') : val.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+
+    // ==========================================
+    // FIREBASE REALTIME DATABASE SYNC (GRANULAR)
+    // ==========================================
+
+    function saveFullStateToFirebase() {
+      return stateRef.set({
+        turn: state.turn,
+        enemyCount: state.enemyCount,
+        players: state.players,
+        enemies: state.enemies,
+        lastEvent: state.lastEvent || null
+      });
+    }
+
+    function syncUnitFieldToFirebase(team, index, prop, value) {
+      const branch = team === 'player' ? 'players' : 'enemies';
+      db.ref(`curseCombatState/${branch}/${index}`).update({ [prop]: value });
+    }
+
+    function pushEventCueToFirebase(eventCue) {
+      if (!eventCue) return;
+      const cueWithMeta = {
+        ...eventCue,
+        sender: TAB_INSTANCE_ID,
+        eventId: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      };
+      lastPlayedEventId = cueWithMeta.eventId;
+      state.lastEvent = cueWithMeta;
+      stateRef.child('lastEvent').set(cueWithMeta);
+    }
+
+    // Escutar Log Universal em tempo real (igual ao battleLogRef do Dragon Ball)
+    battleLogRef.on('value', (snapshot) => {
+      const rawLogs = snapshot.val();
+      if (!rawLogs) {
+        state.logs = [];
+      } else {
+        const list = Array.isArray(rawLogs) ? rawLogs.filter(Boolean) : Object.values(rawLogs);
+        state.logs = list.reverse();
+      }
+      renderLogs();
+    });
+
+    // Escutar estado completo da batalha em tempo real
+    stateRef.on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (!data) {
+        saveFullStateToFirebase().then(() => {
+          battleLogRef.push({
+            turn: 1,
+            time: new Date().toLocaleTimeString('pt-BR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            type: 'system',
+            text: 'Arena Curse Combat iniciada no Firebase! Todos os combatentes padronizados.'
+          });
+        });
+        return;
+      }
+
+      const prevEnemyCount = state.enemyCount;
+      state.turn = data.turn ?? 1;
+      state.enemyCount = data.enemyCount ?? 4;
+
+      const incomingPlayers = Array.isArray(data.players) ? data.players : Object.values(data.players || {});
+      state.players = [0, 1, 2, 3].map(idx => ({
+        ...createStandardUnit(`p${idx}`, 'player', idx),
+        ...(incomingPlayers[idx] || {}),
+        id: `p${idx}`,
+        team: 'player',
+        index: idx
+      }));
+
+      const incomingEnemies = Array.isArray(data.enemies) ? data.enemies : Object.values(data.enemies || {});
+      state.enemies = [0, 1, 2, 3].map(idx => ({
+        ...createStandardUnit(`e${idx}`, 'enemy', idx),
+        ...(incomingEnemies[idx] || {}),
+        id: `e${idx}`,
+        team: 'enemy',
+        index: idx
+      }));
+
+      if (isFirstFirebaseLoad || prevEnemyCount !== state.enemyCount) {
+        isFirstFirebaseLoad = false;
+        renderAll();
+      } else {
+        updateUIFromState();
+      }
+
+      // Disparar animações visuais para os outros usuários conectados na sala
+      const ev = data.lastEvent;
+      if (ev && ev.eventId && ev.eventId !== lastPlayedEventId && ev.sender !== TAB_INSTANCE_ID) {
+        lastPlayedEventId = ev.eventId;
+        if (ev.attackerId) {
+          triggerCardAnimation(ev.attackerId, ev.attackerTeam === 'player' ? 'anim-lunge-up' : 'anim-lunge-down');
+        }
+        if (Array.isArray(ev.hits)) {
+          ev.hits.forEach(h => {
+            triggerCardAnimation(h.targetId, 'anim-shake', h.label, h.color);
+            const targetEl = document.querySelector(`[data-unit-card="${h.targetId}"]`);
+            if (targetEl) {
+              targetEl.classList.remove('anim-flash-red', 'anim-flash-crit');
+              void targetEl.offsetWidth;
+              targetEl.classList.add(h.flashClass);
+            }
+          });
+        }
+        if (ev.healTargetId) {
+          triggerCardAnimation(ev.healTargetId, 'anim-heal', ev.healLabel, '#34d399');
+        }
+      }
+    });
+
+    function updateUIFromState() {
+      renderTurn();
+      renderDamageChart();
+
+      const allUnits = [...state.players, ...state.enemies.slice(0, state.enemyCount)];
+      allUnits.forEach(unit => {
+        const card = document.querySelector(`[data-unit-card="${unit.id}"]`);
+        if (!card) return;
+
+        updateCardStatsDOM(unit);
+        updateCardVitalsDOM(unit);
+        updateCardCursedEnergyDOM(unit);
+
+        // Sincronizar campos de texto, números e checkboxes sem perder foco do usuário local
+        const fieldMap = {
+          name: unit.name,
+          rarity: unit.rarity,
+          maxVig: unit.maxVig,
+          healValue: unit.healValue,
+          healMode: unit.healMode,
+          dmgGrade: unit.dmgGrade,
+          dmgBonus: unit.dmgBonus,
+          dmgMult: unit.dmgMult,
+          isCrit: unit.isCrit,
+          defGrade: unit.defGrade,
+          defBonus: unit.defBonus,
+          defMult: unit.defMult,
+          dmgTakenMod: unit.dmgTakenMod,
+          ignoreDef: unit.ignoreDef,
+          aoeAttack: unit.aoeAttack
+        };
+
+        Object.entries(fieldMap).forEach(([key, val]) => {
+          const el = card.querySelector(`[data-input="${key}"]`);
+          if (!el || document.activeElement === el) return;
+          if (el.type === 'checkbox') {
+            el.checked = Boolean(val);
+          } else if (String(el.value) !== String(val)) {
+            el.value = val;
+          }
+        });
+
+        // Atualizar imagem/tema se outro usuário alterou
+        const portraitDiv = card.querySelector('.portrait-2x1');
+        if (portraitDiv) {
+          const currentImgEl = portraitDiv.querySelector('img');
+          const hasCustom = unit.customImage && unit.customImage.trim().length > 0;
+          if (hasCustom && (!currentImgEl || currentImgEl.getAttribute('src') !== unit.customImage)) {
+            renderGrids();
+          } else if (!hasCustom && currentImgEl) {
+            renderGrids();
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // LOGGING SYSTEM (FIREBASE)
+    // ==========================================
+
+    function addLogEntry(type, text) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('pt-BR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      battleLogRef.push({
+        turn: state.turn,
+        time: timeStr,
+        type, // 'player-attack' | 'enemy-attack' | 'heal' | 'turn' | 'system'
+        text
+      });
+    }
+
+    // ==========================================
+    // VISUAL FEEDBACK & ANIMATIONS
+    // ==========================================
+
+    function triggerCardAnimation(unitId, animClass, floatingText = null, floatingColor = '#ef4444') {
+      const card = document.querySelector(`[data-unit-card="${unitId}"]`);
+      if (!card) return;
+
+      card.classList.remove('anim-shake', 'anim-flash-red', 'anim-flash-crit', 'anim-heal', 'anim-lunge-up', 'anim-lunge-down');
+      // Force reflow for instant re-trigger without lag
+      void card.offsetWidth;
+      card.classList.add(animClass);
+
+      if (floatingText) {
+        const badge = document.createElement('div');
+        badge.className = 'floating-number text-xl sm:text-2xl';
+        badge.style.color = floatingColor;
+        badge.textContent = floatingText;
+        card.appendChild(badge);
+        setTimeout(() => {
+          if (badge.parentNode) badge.parentNode.removeChild(badge);
+        }, 1050);
+      }
+    }
+
+    // ==========================================
+    // COMBAT & HEALING ACTIONS
+    // ==========================================
+
+    const targetModal = document.getElementById('target-modal');
+    const targetModalSubtitle = document.getElementById('target-modal-subtitle');
+    const targetModalList = document.getElementById('target-modal-list');
+    let pendingAttackContext = null;
+
+    function closeTargetModal() {
+      pendingAttackContext = null;
+      targetModal.classList.add('hidden');
+      targetModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-target-modal').addEventListener('click', closeTargetModal);
+    document.getElementById('cancel-target-modal').addEventListener('click', closeTargetModal);
+
+    function openTargetSelectionModal(attackerTeam, attackerIndex, attacker, candidateDefenders) {
+      pendingAttackContext = { attackerTeam, attackerIndex };
+      const rawDamage = calculateTotalDamage(attacker);
+
+      targetModalSubtitle.innerHTML = `Atacante: <strong class="text-white">${attacker.name}</strong> (${ORDER_LABELS[attacker.index]}) • Poder Base: <strong class="text-rose-400">${formatNum(rawDamage)}</strong>`;
+
+      targetModalList.innerHTML = candidateDefenders.map((target) => {
+        const isDefeated = !target.active || target.currentVig <= 0;
+        const targetDef = attacker.ignoreDef ? 0 : calculateTotalDefense(target);
+        const vigPct = target.maxVig > 0 ? Math.min(100, Math.max(0, (target.currentVig / target.maxVig) * 100)) : 0;
+
+        return `
+          <button type="button" data-pick-target-index="${target.index}" ${isDefeated ? 'disabled' : ''}
+            class="text-left p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
+              isDefeated
+                ? 'bg-[#090b10]/60 border-slate-800/80 opacity-45 cursor-not-allowed'
+                : 'bg-[#090b10] border-slate-700 hover:border-rose-500 hover:bg-rose-950/20 active:scale-[0.98] cursor-pointer shadow-md'
+            }">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-display font-bold ${target.team === 'enemy' ? 'text-red-300' : 'text-cyan-300'}">${ORDER_LABELS[target.index]}</span>
+                <span class="font-bold text-xs text-white truncate">${target.name}</span>
+              </div>
+              ${isDefeated
+                ? '<span class="px-1.5 py-0.5 rounded bg-red-950/80 border border-red-700/50 text-[10px] font-bold text-red-400 shrink-0">DERROTADO</span>'
+                : `<span class="text-[11px] font-tech font-bold text-sky-300 shrink-0">DEF: ${formatNum(targetDef)}</span>`
+              }
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-tech">
+                <span class="text-slate-400">VIG</span>
+                <span class="font-bold ${isDefeated ? 'text-red-400' : 'text-emerald-300'}">${formatNum(target.currentVig)} / ${formatNum(target.maxVig)}</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                <div class="h-full ${isDefeated ? 'bg-red-700' : 'bg-emerald-500'}" style="width: ${vigPct}%"></div>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      targetModal.classList.remove('hidden');
+      targetModal.classList.add('flex');
+    }
+
+    targetModalList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-target-index]');
+      if (!btn || btn.disabled || !pendingAttackContext) return;
+      const targetIndex = parseInt(btn.getAttribute('data-pick-target-index'), 10);
+      const { attackerTeam, attackerIndex } = pendingAttackContext;
+      closeTargetModal();
+      resolveAttackOnTargets(attackerTeam, attackerIndex, [targetIndex]);
+    });
+
+    function executeAttack(attackerTeam, attackerIndex) {
+      const attackers = attackerTeam === 'player' ? state.players : state.enemies;
+      const defenders = attackerTeam === 'player' ? state.enemies : state.players;
+      const attacker = attackers[attackerIndex];
+
+      if (!attacker || !attacker.active) return;
+
+      if (attacker.currentVig <= 0) {
+        addLogEntry('system', `⚠️ ${attacker.name || 'Personagem'} está com 0 de VIG e não pode atacar.`);
+        return;
+      }
+
+      const candidateDefenders = defenders.filter((d, idx) => {
+        if (attackerTeam === 'player' && idx >= state.enemyCount) return false;
+        return d.active;
+      });
+
+      const aliveTargets = candidateDefenders.filter(d => d.currentVig > 0);
+
+      if (aliveTargets.length === 0) {
+        addLogEntry('system', `🏁 Não há alvos vivos restantes para ${attacker.name} atacar!`);
+        return;
+      }
+
+      if (attacker.aoeAttack) {
+        resolveAttackOnTargets(attackerTeam, attackerIndex, aliveTargets.map(t => t.index));
+      } else {
+        openTargetSelectionModal(attackerTeam, attackerIndex, attacker, candidateDefenders);
+      }
+    }
+
+    function resolveAttackOnTargets(attackerTeam, attackerIndex, targetIndices) {
+      const attackers = attackerTeam === 'player' ? state.players : state.enemies;
+      const defenders = attackerTeam === 'player' ? state.enemies : state.players;
+      const attacker = attackers[attackerIndex];
+      if (!attacker) return;
+
+      const targetsToHit = targetIndices
+        .map(idx => defenders[idx])
+        .filter(t => t && t.active && t.currentVig > 0);
+
+      if (targetsToHit.length === 0) return;
+
+      const rawDamage = calculateTotalDamage(attacker);
+
+      // Lunge animation on attacker
+      triggerCardAnimation(attacker.id, attackerTeam === 'player' ? 'anim-lunge-up' : 'anim-lunge-down');
+
+      let totalInflictedThisAction = 0;
+      const hitSummaries = [];
+      const remoteHitsCue = [];
+
+      targetsToHit.forEach((target) => {
+        const effectiveDef = attacker.ignoreDef ? 0 : calculateTotalDefense(target);
+        const dmgAfterDef = Math.max(0, rawDamage - effectiveDef);
+        const dmgTakenPct = Math.min(100, Math.max(0, parseFloat(target.dmgTakenMod) || 0));
+        const finalDmg = Math.max(0, Math.round((dmgAfterDef * (1 - dmgTakenPct / 100)) * 10) / 10);
+
+        target.currentVig = Math.max(0, Math.round((target.currentVig - finalDmg) * 10) / 10);
+        totalInflictedThisAction += finalDmg;
+
+        // Salva no Firebase apenas o VIG atualizado deste alvo
+        syncUnitFieldToFirebase(target.team, target.index, 'currentVig', target.currentVig);
+
+        hitSummaries.push(`${target.name} (-${formatNum(finalDmg)} VIG${target.currentVig <= 0 ? ' 💀' : ''})`);
+
+        // Update target DOM immediately & trigger hit feedback
+        updateCardVitalsDOM(target);
+        const flashClass = attacker.isCrit ? 'anim-flash-crit' : 'anim-flash-red';
+        const floatColor = attacker.isCrit ? '#fbbf24' : '#f87171';
+        const floatLabel = `${attacker.isCrit ? 'CRÍTICO! ' : ''}-${formatNum(finalDmg)}`;
+
+        remoteHitsCue.push({
+          targetId: target.id,
+          label: floatLabel,
+          color: floatColor,
+          flashClass
+        });
+
+        triggerCardAnimation(target.id, 'anim-shake', floatLabel, floatColor);
+        const targetEl = document.querySelector(`[data-unit-card="${target.id}"]`);
+        if (targetEl) {
+          targetEl.classList.remove('anim-flash-red', 'anim-flash-crit');
+          void targetEl.offsetWidth;
+          targetEl.classList.add(flashClass);
+        }
+      });
+
+      // Record player damage for chart and sync to Firebase
+      if (attackerTeam === 'player') {
+        attacker.totalDamageDealt = Math.round((attacker.totalDamageDealt + totalInflictedThisAction) * 10) / 10;
+        syncUnitFieldToFirebase('player', attacker.index, 'totalDamageDealt', attacker.totalDamageDealt);
+        renderDamageChart();
+      }
+
+      // Build descriptive universal log message
+      const tags = [];
+      if (attacker.isCrit) tags.push('CRÍTICO 1.25x');
+      if (attacker.ignoreDef) tags.push('Ignorou Defesa');
+      if (attacker.aoeAttack) tags.push('Ataque em Área');
+      const tagStr = tags.length ? ` [${tags.join(' • ')}]` : '';
+
+      const logType = attackerTeam === 'player' ? 'player-attack' : 'enemy-attack';
+      const icon = attackerTeam === 'player' ? '⚔️' : '🩸';
+      addLogEntry(
+        logType,
+        `${icon} <strong>${attacker.name}</strong> (${ORDER_LABELS[attacker.index]}) atacou com <strong>${formatNum(rawDamage)}</strong> de poder${tagStr} → atingiu ${hitSummaries.join(', ')}.`
+      );
+
+      pushEventCueToFirebase({
+        attackerId: attacker.id,
+        attackerTeam,
+        hits: remoteHitsCue
+      });
+    }
+
+    function executeHeal(team, index) {
+      const list = team === 'player' ? state.players : state.enemies;
+      const unit = list[index];
+      if (!unit) return;
+
+      const maxVig = Math.max(1, parseFloat(unit.maxVig) || 1);
+      const val = Math.max(0, parseFloat(unit.healValue) || 0);
+      const healAmount = unit.healMode === 'percent'
+        ? Math.round((maxVig * (val / 100)) * 10) / 10
+        : Math.round(val * 10) / 10;
+
+      if (healAmount <= 0) return;
+
+      const prevVig = unit.currentVig;
+      unit.currentVig = Math.min(maxVig, Math.round((unit.currentVig + healAmount) * 10) / 10);
+      const actualHealed = Math.round((unit.currentVig - prevVig) * 10) / 10;
+
+      syncUnitFieldToFirebase(team, index, 'currentVig', unit.currentVig);
+
+      updateCardVitalsDOM(unit);
+      const healLabel = `+${formatNum(actualHealed)} VIG`;
+      triggerCardAnimation(unit.id, 'anim-heal', healLabel, '#34d399');
+
+      addLogEntry(
+        'heal',
+        `💚 <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) recuperou <strong>+${formatNum(actualHealed)} VIG</strong> (${unit.healMode === 'percent' ? val + '%' : 'fixo'}) → ${formatNum(unit.currentVig)}/${formatNum(maxVig)}.`
+      );
+
+      pushEventCueToFirebase({
+        healTargetId: unit.id,
+        healLabel
+      });
+    }
+
+    // ==========================================
+    // DOM GENERATION & FINE-GRAINED REACTIVITY
+    // ==========================================
+
+    function getThemeById(themeId) {
+      return BANNER_THEMES.find(t => t.id === themeId) || BANNER_THEMES[0];
+    }
+
+    function getRarityClasses(rarity) {
+      if (rarity === 'Lendário') return { card: 'rarity-lendario', select: 'select-lendario', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/50' };
+      if (rarity === 'Raro') return { card: 'rarity-raro', select: 'select-raro', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50' };
+      return { card: 'rarity-comum', select: 'select-comum', badge: 'bg-slate-500/20 text-slate-300 border-slate-500/40' };
+    }
+
+    function buildUnitCardHTML(unit) {
+      const isPlayer = unit.team === 'player';
+      const orderTag = ORDER_LABELS[unit.index];
+      const rarityStyle = getRarityClasses(unit.rarity);
+      const theme = getThemeById(unit.themeId);
+      const totalDmg = calculateTotalDamage(unit);
+      const totalDef = calculateTotalDefense(unit);
+      const vigPct = unit.maxVig > 0 ? Math.min(100, Math.max(0, (unit.currentVig / unit.maxVig) * 100)) : 0;
+
+      const gradeOptions = GRADES_LIST.map(g =>
+        `<option value="${g}" ${unit.dmgGrade === g ? 'selected' : ''}>${g}</option>`
+      ).join('');
+
+      const defGradeOptions = GRADES_LIST.map(g =>
+        `<option value="${g}" ${unit.defGrade === g ? 'selected' : ''}>${g}</option>`
+      ).join('');
+
+      const ceOrbsHTML = [1, 2, 3, 4, 5, 6].map(level => {
+        const isActive = unit.cursedEnergy >= level;
+        const activeClass = isActive ? (isPlayer ? 'active-player' : 'active-enemy') : 'bg-[#090b10] border-slate-700';
+        return `<button type="button" data-action="set-ce" data-level="${level}" title="Definir Energia Amaldiçoada: ${level}" class="ce-orb w-5 h-5 rounded-full border ${activeClass} flex items-center justify-center text-[10px] font-tech font-bold text-white/90">${level}</button>`;
+      }).join('');
+
+      const hasCustomImg = unit.customImage && unit.customImage.trim().length > 0;
+
+      const attackSectionHTML = `
+        <div class="${isPlayer ? 'p-2.5 bg-[#121625] border-b border-slate-800/90' : 'pt-1.5 border-t border-slate-800/80'} space-y-1.5">
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" data-input="ignoreDef" ${unit.ignoreDef ? 'checked' : ''} class="cursed-checkbox" />
+              <span class="text-[11px] text-slate-300">Ignorar Defesa</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" data-input="aoeAttack" ${unit.aoeAttack ? 'checked' : ''} class="cursed-checkbox" />
+              <span class="text-[11px] text-slate-300">Ataque em Área</span>
+            </label>
+          </div>
+
+          <button type="button" data-action="attack"
+            class="w-full py-2 px-3 rounded-xl font-display font-bold text-xs tracking-wider uppercase text-white transition active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg
+            ${isPlayer
+              ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 shadow-purple-950/60 border border-cyan-400/30'
+              : 'bg-gradient-to-r from-red-700 via-rose-700 to-orange-700 hover:from-red-600 hover:to-orange-600 shadow-red-950/60 border border-red-400/30'}">
+            <i class="fa-solid fa-khanda"></i>
+            <span>Atacar</span>
+          </button>
+        </div>
+      `;
+
+      return `
+        <article data-unit-card="${unit.id}" data-team="${unit.team}" data-index="${unit.index}"
+          class="relative rounded-2xl bg-[#0e111b] border-2 ${rarityStyle.card} ${unit.currentVig <= 0 ? 'card-ko' : ''} transition-all duration-200 flex flex-col overflow-hidden shadow-xl">
+
+          ${isPlayer ? attackSectionHTML : ''}
+
+          <!-- 2:1 ASPECT RATIO PORTRAIT HEADER -->
+          <div class="portrait-2x1 group border-b border-slate-800/90" style="background: ${theme.bg};">
+            ${hasCustomImg ? `
+              <img src="${unit.customImage}" alt="${unit.name}"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                class="w-full h-full object-cover object-center" />
+              <div style="display:none;" class="w-full h-full flex flex-col items-center justify-center text-white/30">
+                <i class="fa-solid ${theme.icon} text-4xl mb-1"></i>
+                <span class="text-[10px] uppercase tracking-widest font-tech">Proporção 2:1</span>
+              </div>
+            ` : `
+              <div class="w-full h-full flex flex-col items-center justify-center relative">
+                <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
+                <i class="fa-solid ${theme.icon} text-4xl sm:text-5xl text-white/35 drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"></i>
+                <span class="mt-1 text-[10px] uppercase tracking-[0.2em] text-white/45 font-tech font-semibold">2:1 • ${theme.label}</span>
+              </div>
+            `}
+
+            <!-- Top-Left Order Badge ("1th", "2nd", "3rd", "4th") -->
+            <div class="absolute top-2 left-2 z-20 px-2.5 py-0.5 rounded-md bg-black/80 backdrop-blur-md border ${isPlayer ? 'border-cyan-400/60 text-cyan-300' : 'border-red-400/60 text-red-300'} font-display font-black text-xs tracking-wider shadow-lg">
+              ${orderTag}
+            </div>
+
+            <!-- Top-Right Quick Upload & Image Edit Controls -->
+            <div class="absolute top-2 right-2 z-20 flex items-center gap-1.5">
+              <label title="Upload de imagem do dispositivo (2:1)"
+                class="w-7 h-7 rounded-lg bg-black/70 hover:bg-cyan-600/90 text-slate-200 hover:text-white border border-white/15 flex items-center justify-center text-xs cursor-pointer transition shadow">
+                <i class="fa-solid fa-upload"></i>
+                <input type="file" accept="image/*" data-action="quick-upload" class="hidden" />
+              </label>
+              <button type="button" data-action="edit-image" title="Mais opções de imagem ou tema"
+                class="w-7 h-7 rounded-lg bg-black/70 hover:bg-purple-600/90 text-slate-200 hover:text-white border border-white/15 flex items-center justify-center text-xs transition shadow">
+                <i class="fa-solid fa-image"></i>
+              </button>
+            </div>
+
+            <!-- Bottom Gradient Overlay with Live Total Damage & Defense Pills -->
+            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-[#0e111b] via-[#0e111b]/80 to-transparent px-2.5 pt-5 pb-1.5 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 bg-black/75 border border-rose-500/40 rounded-md px-2 py-0.5" title="Dano Total Calculado (Base 200 + Grau/Raridade + Bônus + Multiplicador + Crítico)">
+                <i class="fa-solid fa-burst text-rose-400 text-[10px]"></i>
+                <span class="text-[10px] text-slate-400 uppercase font-tech">Dano:</span>
+                <span data-field="total-dmg" class="font-tech font-bold text-sm text-rose-300">${formatNum(totalDmg)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 bg-black/75 border border-sky-500/40 rounded-md px-2 py-0.5" title="Defesa Total Calculada (Base 100 + Grau/Raridade + Bônus + Multiplicador)">
+                <i class="fa-solid fa-shield-halved text-sky-400 text-[10px]"></i>
+                <span class="text-[10px] text-slate-400 uppercase font-tech">Def:</span>
+                <span data-field="total-def" class="font-tech font-bold text-sm text-sky-300">${formatNum(totalDef)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD BODY -->
+          <div class="p-3 space-y-2.5 flex-1 flex flex-col justify-between">
+
+            <!-- 1. NAME & RARITY ROW -->
+            <div class="grid grid-cols-12 gap-1.5">
+              <div class="col-span-7">
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-tech mb-0.5">Nome</label>
+                <input type="text" data-input="name" value="${unit.name.replace(/"/g, '&quot;')}" placeholder="Nome..."
+                  class="w-full px-2 py-1 rounded-lg bg-[#090b10] border border-slate-700/90 focus:border-purple-500 focus:outline-none text-xs font-semibold text-white truncate" />
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-tech mb-0.5">Raridade</label>
+                <select data-input="rarity"
+                  class="w-full px-1.5 py-1 rounded-lg bg-[#090b10] border ${rarityStyle.select} focus:outline-none text-xs font-bold cursor-pointer">
+                  <option value="Comum" ${unit.rarity === 'Comum' ? 'selected' : ''}>Comum</option>
+                  <option value="Raro" ${unit.rarity === 'Raro' ? 'selected' : ''}>Raro</option>
+                  <option value="Lendário" ${unit.rarity === 'Lendário' ? 'selected' : ''}>Lendário</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 2. CURSED ENERGY COUNTER (0 to 6) -->
+            <div class="bg-[#090b10]/90 border border-slate-800/90 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">
+                <i class="fa-solid fa-bolt text-purple-400 text-[11px]"></i>
+                <span class="text-[10px] uppercase font-tech font-bold text-slate-300 tracking-wide">Energia</span>
+                <span data-field="ce-value" class="font-tech font-bold text-xs ${isPlayer ? 'text-cyan-300' : 'text-red-300'} ml-0.5">${unit.cursedEnergy}/6</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="ce-dec" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center font-bold">-</button>
+                <div class="flex items-center gap-1" data-field="ce-orbs">
+                  ${ceOrbsHTML}
+                </div>
+                <button type="button" data-action="ce-inc" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center font-bold">+</button>
+              </div>
+            </div>
+
+            <!-- 3. VIG (HP) & HEALING CONTROLS -->
+            <div class="bg-[#090b10]/90 border border-slate-800/90 rounded-xl p-2 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-tech font-bold uppercase text-emerald-400">VIG</span>
+                  <span data-field="vig-text" class="font-tech font-bold text-xs text-white">${formatNum(unit.currentVig)} / ${formatNum(unit.maxVig)}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-slate-400">Máx:</span>
+                  <input type="number" min="1" step="50" data-input="maxVig" value="${unit.maxVig}"
+                    class="w-16 px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-right font-tech font-bold text-xs text-emerald-300 focus:border-emerald-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <!-- HP Progress Bar -->
+              <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+                <div data-field="vig-bar" class="h-full transition-all duration-300 ${vigPct > 50 ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : vigPct > 20 ? 'bg-gradient-to-r from-amber-500 to-yellow-400' : 'bg-gradient-to-r from-red-600 to-rose-500'}"
+                  style="width: ${vigPct}%"></div>
+              </div>
+
+              <!-- Heal Controls -->
+              <div class="flex items-center gap-1 pt-0.5">
+                <input type="number" min="0" step="5" data-input="healValue" value="${unit.healValue}"
+                  class="w-14 px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-xs font-tech font-bold text-white text-center focus:border-emerald-500 focus:outline-none" />
+                <select data-input="healMode" class="px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-[11px] text-slate-300 focus:outline-none">
+                  <option value="percent" ${unit.healMode === 'percent' ? 'selected' : ''}>% VIG</option>
+                  <option value="flat" ${unit.healMode === 'flat' ? 'selected' : ''}>Fixo</option>
+                </select>
+                <button type="button" data-action="heal"
+                  class="flex-1 py-0.5 px-2 rounded bg-emerald-600/85 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-[11px] transition flex items-center justify-center gap-1 shadow-sm">
+                  <i class="fa-solid fa-heart-pulse text-[10px]"></i>
+                  <span>Curar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 4. DAMAGE & DEFENSE ATTRIBUTES -->
+            <div class="grid grid-cols-2 gap-2">
+              <!-- DANO BOX -->
+              <div class="bg-[#090b10]/90 border border-rose-950/60 rounded-xl p-2 space-y-1.5">
+                <div class="flex items-center justify-between border-b border-slate-800/80 pb-1">
+                  <span class="text-[10px] font-tech font-bold uppercase text-rose-400">Dano (Base 200)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center">
+                  <span class="text-[10px] text-slate-400">Grau:</span>
+                  <select data-input="dmgGrade" class="px-1 py-0.5 rounded bg-[#121622] border border-slate-700 text-xs font-tech font-bold text-rose-300 focus:outline-none">
+                    ${gradeOptions}
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center">
+                  <span class="text-[10px] text-slate-400">Bônus %:</span>
+                  <input type="number" step="5" data-input="dmgBonus" value="${unit.dmgBonus}"
+                    class="w-full px-1 py-0.5 rounded bg-[#121622] border border-slate-700 text-right text-xs font-tech text-white focus:border-rose-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center">
+                  <span class="text-[10px] text-slate-400">Mult %:</span>
+                  <input type="number" step="10" data-input="dmgMult" value="${unit.dmgMult}"
+                    class="w-full px-1 py-0.5 rounded bg-[#121622] border border-slate-700 text-right text-xs font-tech text-white focus:border-rose-500 focus:outline-none" />
+                </div>
+                <label class="flex items-center gap-1.5 pt-0.5 cursor-pointer select-none">
+                  <input type="checkbox" data-input="isCrit" ${unit.isCrit ? 'checked' : ''} class="cursed-checkbox crit-box" />
+                  <span class="text-[10px] font-semibold text-amber-300">Crítico (1,25x)</span>
+                </label>
+              </div>
+
+              <!-- DEFESA & DANO RECEBIDO BOX -->
+              <div class="bg-[#090b10]/90 border border-sky-950/60 rounded-xl p-2 space-y-1.5">
+                <div class="flex items-center justify-between border-b border-slate-800/80 pb-1">
+                  <span class="text-[10px] font-tech font-bold uppercase text-sky-400">Defesa (Base 100)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center">
+                  <span class="text-[10px] text-slate-400">Grau:</span>
+                  <select data-input="defGrade" class="px-1 py-0.5 rounded bg-[#121622] border border-slate-700 text-xs font-tech font-bold text-sky-300 focus:outline-none">
+                    ${defGradeOptions}
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center">
+                  <span class="text-[10px] text-slate-400">Bônus %:</span>
+                  <input type="number" step="5" data-input="defBonus" value="${unit.defBonus}"
+                    class="w-full px-1 py-0.5 rounded bg-[#121622] border border-slate-700 text-right text-xs font-tech text-white focus:border-sky-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center">
+                  <span class="text-[10px] text-slate-400">Mult %:</span>
+                  <input type="number" step="10" data-input="defMult" value="${unit.defMult}"
+                    class="w-full px-1 py-0.5 rounded bg-[#121622] border border-slate-700 text-right text-xs font-tech text-white focus:border-sky-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-1 items-center pt-0.5" title="Reduz o dano final que este personagem iria receber em %">
+                  <span class="text-[10px] text-purple-300 font-semibold leading-tight">Dano Rec %:</span>
+                  <input type="number" min="0" max="100" step="5" data-input="dmgTakenMod" value="${unit.dmgTakenMod}"
+                    class="w-full px-1 py-0.5 rounded bg-[#121622] border border-purple-700/60 text-right text-xs font-tech text-purple-200 focus:border-purple-400 focus:outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. ATTACK ACTION & MODIFIERS (Bottom for Enemies) -->
+            ${!isPlayer ? attackSectionHTML : ''}
+          </div>
+        </article>
+      `;
+    }
+
+    // Fast partial DOM updates (no full re-render lag when typing or clicking)
+    function updateCardStatsDOM(unit) {
+      const card = document.querySelector(`[data-unit-card="${unit.id}"]`);
+      if (!card) return;
+
+      const totalDmgEl = card.querySelector('[data-field="total-dmg"]');
+      const totalDefEl = card.querySelector('[data-field="total-def"]');
+      if (totalDmgEl) totalDmgEl.textContent = formatNum(calculateTotalDamage(unit));
+      if (totalDefEl) totalDefEl.textContent = formatNum(calculateTotalDefense(unit));
+
+      // Update rarity visual border if rarity changed
+      card.classList.remove('rarity-comum', 'rarity-raro', 'rarity-lendario');
+      const rClasses = getRarityClasses(unit.rarity);
+      card.classList.add(rClasses.card);
+
+      const raritySelect = card.querySelector('[data-input="rarity"]');
+      if (raritySelect) {
+        raritySelect.classList.remove('select-comum', 'select-raro', 'select-lendario');
+        raritySelect.classList.add(rClasses.select);
+      }
+    }
+
+    function updateCardVitalsDOM(unit) {
+      const card = document.querySelector(`[data-unit-card="${unit.id}"]`);
+      if (!card) return;
+
+      const vigText = card.querySelector('[data-field="vig-text"]');
+      const vigBar = card.querySelector('[data-field="vig-bar"]');
+      const vigPct = unit.maxVig > 0 ? Math.min(100, Math.max(0, (unit.currentVig / unit.maxVig) * 100)) : 0;
+
+      if (vigText) vigText.textContent = `${formatNum(unit.currentVig)} / ${formatNum(unit.maxVig)}`;
+      if (vigBar) {
+        vigBar.style.width = `${vigPct}%`;
+        vigBar.className = `h-full transition-all duration-300 ${
+          vigPct > 50 ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+          : vigPct > 20 ? 'bg-gradient-to-r from-amber-500 to-yellow-400'
+          : 'bg-gradient-to-r from-red-600 to-rose-500'
+        }`;
+      }
+
+      if (unit.currentVig <= 0) {
+        card.classList.add('card-ko');
+      } else {
+        card.classList.remove('card-ko');
+      }
+    }
+
+    function updateCardCursedEnergyDOM(unit) {
+      const card = document.querySelector(`[data-unit-card="${unit.id}"]`);
+      if (!card) return;
+
+      const ceVal = card.querySelector('[data-field="ce-value"]');
+      if (ceVal) ceVal.textContent = `${unit.cursedEnergy}/6`;
+
+      const orbs = card.querySelectorAll('[data-action="set-ce"]');
+      const isPlayer = unit.team === 'player';
+      orbs.forEach(orb => {
+        const lvl = parseInt(orb.getAttribute('data-level'), 10);
+        orb.classList.remove('active-player', 'active-enemy', 'bg-[#090b10]', 'border-slate-700');
+        if (unit.cursedEnergy >= lvl) {
+          orb.classList.add(isPlayer ? 'active-player' : 'active-enemy');
+        } else {
+          orb.classList.add('bg-[#090b10]', 'border-slate-700');
+        }
+      });
+    }
+
+    function renderGrids() {
+      const enemiesGrid = document.getElementById('enemies-grid');
+      const playersGrid = document.getElementById('players-grid');
+
+      const visibleEnemies = state.enemies.slice(0, state.enemyCount);
+      enemiesGrid.innerHTML = visibleEnemies.map(u => buildUnitCardHTML(u)).join('');
+      playersGrid.innerHTML = state.players.map(u => buildUnitCardHTML(u)).join('');
+
+      // Update enemy count toggle buttons
+      document.querySelectorAll('.enemy-count-btn').forEach(btn => {
+        const count = parseInt(btn.getAttribute('data-enemy-count'), 10);
+        if (count === state.enemyCount) {
+          btn.className = 'enemy-count-btn px-2 py-0.5 rounded bg-red-600/30 text-red-300 border border-red-500/40 font-bold';
+        } else {
+          btn.className = 'enemy-count-btn px-2 py-0.5 rounded hover:bg-slate-800 text-slate-400';
+        }
+      });
+    }
+
+    function renderDamageChart() {
+      const container = document.getElementById('damage-chart-container');
+      const badge = document.getElementById('total-team-damage-badge');
+      if (!container) return;
+
+      const totalTeamDmg = state.players.reduce((sum, p) => sum + (p.totalDamageDealt || 0), 0);
+      const maxDmg = Math.max(100, ...state.players.map(p => p.totalDamageDealt || 0));
+
+      if (badge) badge.textContent = `Total: ${formatNum(totalTeamDmg)}`;
+
+      const barColors = [
+        'from-cyan-500 to-blue-600',
+        'from-purple-500 to-indigo-600',
+        'from-emerald-400 to-teal-600',
+        'from-amber-400 to-purple-600'
+      ];
+
+      container.innerHTML = state.players.map((p, idx) => {
+        const dmg = p.totalDamageDealt || 0;
+        const pct = totalTeamDmg > 0 ? Math.round((dmg / totalTeamDmg) * 100) : 0;
+        const barWidth = dmg > 0 ? Math.max(4, (dmg / maxDmg) * 100) : 0;
+
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-1.5 truncate">
+                <span class="px-1.5 py-0.2 rounded bg-slate-800 text-cyan-300 font-display font-bold text-[10px]">${ORDER_LABELS[idx]}</span>
+                <span class="font-semibold text-slate-200 truncate">${p.name || 'Feiticeiro ' + (idx + 1)}</span>
+              </div>
+              <div class="font-tech font-bold text-sm text-cyan-300 shrink-0">
+                ${formatNum(dmg)} <span class="text-[11px] text-slate-500 font-normal">(${pct}%)</span>
+              </div>
+            </div>
+            <div class="w-full h-3 rounded-full bg-[#07090f] border border-slate-800/90 overflow-hidden p-0.5">
+              <div class="h-full rounded-full bg-gradient-to-r ${barColors[idx % barColors.length]} transition-all duration-500 shadow-[0_0_10px_rgba(34,211,238,0.3)]"
+                style="width: ${barWidth}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLogs() {
+      const list = document.getElementById('battle-log-list');
+      const countEl = document.getElementById('log-count');
+      if (!list) return;
+
+      if (countEl) countEl.textContent = `${state.logs.length} evento${state.logs.length === 1 ? '' : 's'}`;
+
+      list.innerHTML = state.logs.map(entry => {
+        let style = 'bg-[#121623] border-slate-800 text-slate-300';
+        if (entry.type === 'player-attack') style = 'bg-cyan-950/25 border-cyan-800/40 text-slate-200';
+        else if (entry.type === 'enemy-attack') style = 'bg-red-950/25 border-red-800/40 text-slate-200';
+        else if (entry.type === 'heal') style = 'bg-emerald-950/25 border-emerald-800/40 text-emerald-200';
+        else if (entry.type === 'turn') style = 'bg-purple-950/30 border-purple-700/40 text-purple-200';
+
+        return `
+          <div class="px-3 py-2 rounded-xl border ${style} flex items-start justify-between gap-2 leading-relaxed">
+            <div class="space-x-1.5">
+              <span class="inline-block px-1.5 py-0.2 rounded bg-black/50 border border-white/10 font-tech font-bold text-[10px] text-amber-300">
+                T${entry.turn}
+              </span>
+              <span>${entry.text}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 font-tech shrink-0 mt-0.5">${entry.time}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTurn() {
+      const turnEl = document.getElementById('turn-display');
+      if (turnEl) turnEl.textContent = state.turn;
+    }
+
+    function renderAll() {
+      renderTurn();
+      renderGrids();
+      renderDamageChart();
+      renderLogs();
+    }
+
+    // ==========================================
+    // DELEGATED EVENT LISTENERS (ZERO LAG)
+    // ==========================================
+
+    let editingImageTarget = null;
+
+    function handleGridInput(e) {
+      const card = e.target.closest('[data-unit-card]');
+      if (!card) return;
+
+      const team = card.getAttribute('data-team');
+      const index = parseInt(card.getAttribute('data-index'), 10);
+      const unit = (team === 'player' ? state.players : state.enemies)[index];
+      if (!unit) return;
+
+      const inputType = e.target.getAttribute('data-input');
+      if (!inputType) return;
+
+      if (inputType === 'name') {
+        unit.name = e.target.value;
+        if (team === 'player') renderDamageChart();
+      } else if (inputType === 'rarity') {
+        unit.rarity = e.target.value;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'maxVig') {
+        const newMax = Math.max(1, parseFloat(e.target.value) || 1);
+        unit.maxVig = newMax;
+        if (unit.currentVig > newMax) {
+          unit.currentVig = newMax;
+          syncUnitFieldToFirebase(team, index, 'currentVig', unit.currentVig);
+        }
+        updateCardVitalsDOM(unit);
+      } else if (inputType === 'healValue') {
+        unit.healValue = parseFloat(e.target.value) || 0;
+      } else if (inputType === 'healMode') {
+        unit.healMode = e.target.value;
+      } else if (inputType === 'dmgGrade') {
+        unit.dmgGrade = e.target.value;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'dmgBonus') {
+        unit.dmgBonus = parseFloat(e.target.value) || 0;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'dmgMult') {
+        unit.dmgMult = parseFloat(e.target.value) || 0;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'isCrit') {
+        unit.isCrit = e.target.checked;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'defGrade') {
+        unit.defGrade = e.target.value;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'defBonus') {
+        unit.defBonus = parseFloat(e.target.value) || 0;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'defMult') {
+        unit.defMult = parseFloat(e.target.value) || 0;
+        updateCardStatsDOM(unit);
+      } else if (inputType === 'dmgTakenMod') {
+        unit.dmgTakenMod = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+      } else if (inputType === 'ignoreDef') {
+        unit.ignoreDef = e.target.checked;
+      } else if (inputType === 'aoeAttack') {
+        unit.aoeAttack = e.target.checked;
+      }
+
+      // Atualiza SOMENTE o campo modificado no Firebase (evita reenviar imagens Base64 a cada tecla)
+      syncUnitFieldToFirebase(team, index, inputType, unit[inputType]);
+    }
+
+    // Compress uploaded device image to 2:1 (480x240) JPEG for fast Firebase sync
+    function compressDeviceImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const targetW = 480;
+            const targetH = 240;
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+
+            // Cover crop to 2:1 ratio
+            const srcRatio = img.width / img.height;
+            const dstRatio = targetW / targetH;
+            let drawW = img.width;
+            let drawH = img.height;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            if (srcRatio > dstRatio) {
+              drawW = img.height * dstRatio;
+              offsetX = (img.width - drawW) / 2;
+            } else {
+              drawH = img.width / dstRatio;
+              offsetY = (img.height - drawH) / 2;
+            }
+
+            ctx.drawImage(img, offsetX, offsetY, drawW, drawH, 0, 0, targetW, targetH);
+            const compressed = canvas.toDataURL('image/jpeg', 0.78);
+            resolve(compressed);
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleGridFileUpload(e) {
+      const fileInput = e.target;
+      if (fileInput.getAttribute('data-action') !== 'quick-upload') return;
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+
+      const card = fileInput.closest('[data-unit-card]');
+      if (!card) return;
+      const team = card.getAttribute('data-team');
+      const index = parseInt(card.getAttribute('data-index'), 10);
+      const unit = (team === 'player' ? state.players : state.enemies)[index];
+      if (!unit) return;
+
+      try {
+        const compressedDataUrl = await compressDeviceImageFile(file);
+        unit.customImage = compressedDataUrl;
+        renderGrids();
+        syncUnitFieldToFirebase(team, index, 'customImage', compressedDataUrl);
+        addLogEntry('system', `🖼️ Imagem de <strong>${unit.name}</strong> atualizada.`);
+      } catch (err) {
+        console.warn('Falha ao processar imagem:', err);
+      }
+    }
+
+    function handleGridClick(e) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+
+      const card = btn.closest('[data-unit-card]');
+      if (!card) return;
+
+      const team = card.getAttribute('data-team');
+      const index = parseInt(card.getAttribute('data-index'), 10);
+      const unit = (team === 'player' ? state.players : state.enemies)[index];
+      if (!unit) return;
+
+      const action = btn.getAttribute('data-action');
+
+      if (action === 'set-ce') {
+        const lvl = parseInt(btn.getAttribute('data-level'), 10);
+        // Clicking the exact current level toggles down by 1 for intuitive 0-6 control
+        unit.cursedEnergy = (unit.cursedEnergy === lvl) ? lvl - 1 : lvl;
+        updateCardCursedEnergyDOM(unit);
+        syncUnitFieldToFirebase(team, index, 'cursedEnergy', unit.cursedEnergy);
+      } else if (action === 'ce-dec') {
+        unit.cursedEnergy = Math.max(0, unit.cursedEnergy - 1);
+        updateCardCursedEnergyDOM(unit);
+        syncUnitFieldToFirebase(team, index, 'cursedEnergy', unit.cursedEnergy);
+      } else if (action === 'ce-inc') {
+        unit.cursedEnergy = Math.min(6, unit.cursedEnergy + 1);
+        updateCardCursedEnergyDOM(unit);
+        syncUnitFieldToFirebase(team, index, 'cursedEnergy', unit.cursedEnergy);
+      } else if (action === 'heal') {
+        executeHeal(team, index);
+      } else if (action === 'attack') {
+        executeAttack(team, index);
+      } else if (action === 'edit-image') {
+        openImageModal(unit);
+      }
+    }
+
+    ['enemies-grid', 'players-grid'].forEach(gridId => {
+      const el = document.getElementById(gridId);
+      el.addEventListener('input', handleGridInput);
+      el.addEventListener('change', (e) => {
+        if (e.target.getAttribute('data-action') === 'quick-upload') {
+          handleGridFileUpload(e);
+        } else {
+          handleGridInput(e);
+        }
+      });
+      el.addEventListener('click', handleGridClick);
+    });
+
+    // Enemy Count Selector
+    document.querySelectorAll('.enemy-count-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const count = parseInt(btn.getAttribute('data-enemy-count'), 10);
+        state.enemyCount = count;
+        renderGrids();
+        stateRef.child('enemyCount').set(count);
+      });
+    });
+
+    // Turn Counter Controls
+    document.getElementById('btn-prev-turn').addEventListener('click', () => {
+      state.turn = Math.max(1, state.turn - 1);
+      renderTurn();
+      stateRef.child('turn').set(state.turn);
+      addLogEntry('turn', `⏪ Turno retrocedido para <strong>Turno ${state.turn}</strong>.`);
+    });
+
+    document.getElementById('btn-next-turn').addEventListener('click', () => {
+      state.turn += 1;
+      renderTurn();
+      stateRef.child('turn').set(state.turn);
+      addLogEntry('turn', `⏩ Turno avançado para <strong>Turno ${state.turn}</strong>.`);
+    });
+
+    // Clear Damage Chart Button
+    document.getElementById('btn-clear-chart').addEventListener('click', () => {
+      state.players.forEach((p, idx) => {
+        p.totalDamageDealt = 0;
+        syncUnitFieldToFirebase('player', idx, 'totalDamageDealt', 0);
+      });
+      renderDamageChart();
+      addLogEntry('system', '📊 Gráfico de dano do Time do Jogador zerado.');
+    });
+
+    // Clear Battle Log Button
+    document.getElementById('btn-clear-log').addEventListener('click', () => {
+      battleLogRef.remove();
+    });
+
+    // Select all numeric input text on focus (for rapid editing)
+    document.addEventListener('focusin', (event) => {
+      if (event.target.matches('input[type="number"]')) {
+        event.target.select();
+      }
+    });
+
+    // Copy Link & Firebase Config Modal
+    const roomModal = document.getElementById('room-modal');
+    const fbConfigTextarea = document.getElementById('firebase-config-textarea');
+    const roomShareUrlText = document.getElementById('room-share-url-text');
+
+    function copyTextToClipboard(text, btnEl) {
+      const tempInput = document.createElement('input');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        if (btnEl) {
+          const orig = btnEl.innerHTML;
+          btnEl.innerHTML = '<i class="fa-solid fa-check text-emerald-300"></i>';
+          setTimeout(() => { btnEl.innerHTML = orig; }, 1500);
+        }
+      } catch (e) {}
+      document.body.removeChild(tempInput);
+    }
+
+    document.getElementById('btn-copy-room').addEventListener('click', (e) => {
+      copyTextToClipboard(window.location.href, e.currentTarget);
+    });
+
+    document.getElementById('btn-open-room-modal').addEventListener('click', () => {
+      fbConfigTextarea.value = JSON.stringify(activeFirebaseConfig, null, 2);
+      roomShareUrlText.textContent = window.location.href;
+      roomModal.classList.remove('hidden');
+      roomModal.classList.add('flex');
+    });
+
+    document.getElementById('close-room-modal').addEventListener('click', () => {
+      roomModal.classList.add('hidden');
+      roomModal.classList.remove('flex');
+    });
+
+    document.getElementById('btn-modal-copy-url').addEventListener('click', (e) => {
+      copyTextToClipboard(window.location.href, e.currentTarget);
+    });
+
+    document.getElementById('btn-reset-firebase-cfg').addEventListener('click', () => {
+      localStorage.removeItem(FB_CUSTOM_CFG_KEY);
+      window.location.reload();
+    });
+
+    document.getElementById('btn-save-firebase-cfg').addEventListener('click', () => {
+      try {
+        let raw = fbConfigTextarea.value.trim();
+        // Aceita tanto JSON puro quanto o trecho JS colado direto do console do Firebase
+        raw = raw.replace(/^const\s+\w+\s*=\s*/, '').replace(/;$/, '');
+        raw = raw.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+        const parsed = JSON.parse(raw);
+        if (!parsed.databaseURL) return;
+        localStorage.setItem(FB_CUSTOM_CFG_KEY, JSON.stringify(parsed));
+        window.location.reload();
+      } catch (err) {
+        fbConfigTextarea.classList.add('border-red-500');
+      }
+    });
+
+    // Reset Modal Flow
+    const resetModal = document.getElementById('reset-modal');
+    document.getElementById('btn-reset-battle').addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+    document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+    document.getElementById('confirm-reset-btn').addEventListener('click', async () => {
+      state = getInitialState();
+      state.logs = [];
+      lastPlayedEventId = null;
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+      renderAll();
+      await stateRef.set({
+        turn: state.turn,
+        enemyCount: state.enemyCount,
+        players: state.players,
+        enemies: state.enemies,
+        lastEvent: null,
+        battleLog: null
+      });
+      addLogEntry('system', '🔄 Batalha completamente resetada no Firebase para o estado padrão.');
+    });
+
+    // Image / Theme Customization Modal
+    const imageModal = document.getElementById('image-modal');
+    const modalUrlInput = document.getElementById('modal-image-url');
+    const modalFileInput = document.getElementById('modal-image-file');
+    const modalPresets = document.getElementById('modal-presets');
+
+    function openImageModal(unit) {
+      editingImageTarget = unit;
+      modalUrlInput.value = unit.customImage && !unit.customImage.startsWith('data:') ? unit.customImage : '';
+      modalFileInput.value = '';
+      modalPresets.innerHTML = BANNER_THEMES.map(t => `
+        <button type="button" data-theme-pick="${t.id}" title="${t.label}"
+          class="h-10 rounded-lg border ${unit.themeId === t.id ? 'border-white ring-2 ring-purple-500' : 'border-slate-700'} flex items-center justify-center text-white/80 hover:scale-105 transition"
+          style="background: ${t.bg};">
+          <i class="fa-solid ${t.icon}"></i>
+        </button>
+      `).join('');
+      imageModal.classList.remove('hidden');
+      imageModal.classList.add('flex');
+    }
+
+    modalFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !editingImageTarget) return;
+      try {
+        const compressed = await compressDeviceImageFile(file);
+        editingImageTarget.customImage = compressed;
+        renderGrids();
+        syncUnitFieldToFirebase(editingImageTarget.team, editingImageTarget.index, 'customImage', compressed);
+        addLogEntry('system', `🖼️ Imagem de <strong>${editingImageTarget.name}</strong> atualizada.`);
+        imageModal.classList.add('hidden');
+        imageModal.classList.remove('flex');
+      } catch (err) {}
+    });
+
+    modalPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-theme-pick]');
+      if (!btn || !editingImageTarget) return;
+      const newTheme = btn.getAttribute('data-theme-pick');
+      editingImageTarget.themeId = newTheme;
+      editingImageTarget.customImage = '';
+      modalUrlInput.value = '';
+      renderGrids();
+      syncUnitFieldToFirebase(editingImageTarget.team, editingImageTarget.index, 'themeId', newTheme);
+      syncUnitFieldToFirebase(editingImageTarget.team, editingImageTarget.index, 'customImage', '');
+      imageModal.classList.add('hidden');
+      imageModal.classList.remove('flex');
+    });
+
+    document.getElementById('close-image-modal').addEventListener('click', () => {
+      imageModal.classList.add('hidden');
+      imageModal.classList.remove('flex');
+    });
+
+    document.getElementById('btn-remove-img').addEventListener('click', () => {
+      if (!editingImageTarget) return;
+      editingImageTarget.customImage = '';
+      renderGrids();
+      syncUnitFieldToFirebase(editingImageTarget.team, editingImageTarget.index, 'customImage', '');
+      imageModal.classList.add('hidden');
+      imageModal.classList.remove('flex');
+    });
+
+    document.getElementById('btn-save-img').addEventListener('click', () => {
+      if (!editingImageTarget) return;
+      const newUrl = modalUrlInput.value.trim();
+      editingImageTarget.customImage = newUrl;
+      renderGrids();
+      syncUnitFieldToFirebase(editingImageTarget.team, editingImageTarget.index, 'customImage', newUrl);
+      imageModal.classList.add('hidden');
+      imageModal.classList.remove('flex');
+    });
+
+    // Initial Render
+    renderAll();
+  </script>
+</body>
+</html>
