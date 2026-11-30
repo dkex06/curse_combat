@@ -1172,34 +1172,56 @@
       if (!unit) return;
 
       const maxVig = Math.max(1, Math.floor(parseFloat(unit.maxVig) || 1));
-      const val = Math.max(0, parseFloat(unit.healValue) || 0);
-      const healAmount = unit.healMode === 'percent'
-        ? Math.floor(maxVig * (val / 100))
-        : Math.floor(val);
+      const val = parseFloat(unit.healValue) || 0;
+      if (val === 0) return;
 
-      if (healAmount <= 0) return;
+      const rawAmount = unit.healMode === 'percent'
+        ? Math.trunc(maxVig * (val / 100))
+        : Math.trunc(val);
+
+      if (rawAmount === 0) return;
 
       const prevVig = Math.floor(Number(unit.currentVig) || 0);
-      unit.currentVig = Math.min(maxVig, prevVig + healAmount);
-      const actualHealed = Math.max(0, unit.currentVig - prevVig);
+      unit.currentVig = Math.min(maxVig, Math.max(0, prevVig + rawAmount));
+      const deltaVig = unit.currentVig - prevVig;
 
       syncUnitFieldToFirebase(team, index, 'currentVig', unit.currentVig);
-
       updateCardVitalsDOM(unit);
-      const healLabel = `+${formatNum(actualHealed)} Vida`;
-      triggerCardAnimation(unit.id, 'anim-heal', healLabel, '#34d399');
 
-      addLogEntry(
-        'heal',
-        `💚 <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) recuperou <strong>+${formatNum(actualHealed)} Vida</strong> (${unit.healMode === 'percent' ? Math.floor(val) + '%' : 'fixo'}) → ${formatNum(unit.currentVig)}/${formatNum(maxVig)}.`
-      );
+      const modeText = unit.healMode === 'percent' ? `${Math.trunc(val)}%` : 'fixo';
 
-      pushEventCueToFirebase({
-        healTargetId: unit.id,
-        healLabel,
-        healAnim: 'anim-heal',
-        healColor: '#34d399'
-      });
+      if (deltaVig >= 0) {
+        const healLabel = `+${formatNum(deltaVig)} Vida`;
+        triggerCardAnimation(unit.id, 'anim-heal', healLabel, '#34d399');
+
+        addLogEntry(
+          'heal',
+          `💚 <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) recuperou <strong>+${formatNum(deltaVig)} Vida</strong> (${modeText}) → ${formatNum(unit.currentVig)}/${formatNum(maxVig)}.`
+        );
+
+        pushEventCueToFirebase({
+          healTargetId: unit.id,
+          healLabel,
+          healAnim: 'anim-heal',
+          healColor: '#34d399'
+        });
+      } else {
+        const lostAmount = Math.abs(deltaVig);
+        const loseLabel = `-${formatNum(lostAmount)} Vida`;
+        triggerCardAnimation(unit.id, 'anim-shake', loseLabel, '#f87171');
+
+        addLogEntry(
+          'heal',
+          `💔 <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) perdeu <strong>-${formatNum(lostAmount)} Vida</strong> (${modeText}) → ${formatNum(unit.currentVig)}/${formatNum(maxVig)}.`
+        );
+
+        pushEventCueToFirebase({
+          healTargetId: unit.id,
+          healLabel: loseLabel,
+          healAnim: 'anim-shake',
+          healColor: '#f87171'
+        });
+      }
     }
 
     function executeOverheal(team, index) {
@@ -1208,33 +1230,56 @@
       if (!unit) return;
 
       const maxVig = Math.max(1, Math.floor(parseFloat(unit.maxVig) || 1));
-      const val = Math.max(0, parseFloat(unit.overhealValue) || 0);
-      const addAmount = unit.overhealMode === 'percent'
-        ? Math.floor(maxVig * (val / 100))
-        : Math.floor(val);
+      const val = parseFloat(unit.overhealValue) || 0;
+      if (val === 0) return;
 
-      if (addAmount <= 0) return;
+      const rawAmount = unit.overhealMode === 'percent'
+        ? Math.trunc(maxVig * (val / 100))
+        : Math.trunc(val);
+
+      if (rawAmount === 0) return;
 
       const currentOh = Math.max(0, Math.floor(Number(unit.overheal) || 0));
-      unit.overheal = currentOh + addAmount;
+      unit.overheal = Math.max(0, currentOh + rawAmount);
+      const deltaOh = unit.overheal - currentOh;
 
       syncUnitFieldToFirebase(team, index, 'overheal', unit.overheal);
-
       updateCardVitalsDOM(unit);
-      const ohLabel = `+${formatNum(addAmount)} Sobrevida`;
-      triggerCardAnimation(unit.id, 'anim-shield', ohLabel, '#38bdf8');
 
-      addLogEntry(
-        'heal',
-        `🛡️ <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) recebeu <strong>+${formatNum(addAmount)} Sobrevida</strong> (${unit.overhealMode === 'percent' ? Math.floor(val) + '%' : 'fixo'}) → Total: ${formatNum(unit.overheal)}.`
-      );
+      const modeText = unit.overhealMode === 'percent' ? `${Math.trunc(val)}%` : 'fixo';
 
-      pushEventCueToFirebase({
-        healTargetId: unit.id,
-        healLabel: ohLabel,
-        healAnim: 'anim-shield',
-        healColor: '#38bdf8'
-      });
+      if (deltaOh >= 0) {
+        const ohLabel = `+${formatNum(deltaOh)} Sobrevida`;
+        triggerCardAnimation(unit.id, 'anim-shield', ohLabel, '#38bdf8');
+
+        addLogEntry(
+          'heal',
+          `🛡️ <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) recebeu <strong>+${formatNum(deltaOh)} Sobrevida</strong> (${modeText}) → Total: ${formatNum(unit.overheal)}.`
+        );
+
+        pushEventCueToFirebase({
+          healTargetId: unit.id,
+          healLabel: ohLabel,
+          healAnim: 'anim-shield',
+          healColor: '#38bdf8'
+        });
+      } else {
+        const lostOh = Math.abs(deltaOh);
+        const loseOhLabel = `-${formatNum(lostOh)} Sobrevida`;
+        triggerCardAnimation(unit.id, 'anim-shake', loseOhLabel, '#f87171');
+
+        addLogEntry(
+          'heal',
+          `🛡️ <strong>${unit.name}</strong> (${ORDER_LABELS[unit.index]}) perdeu <strong>-${formatNum(lostOh)} Sobrevida</strong> (${modeText}) → Total: ${formatNum(unit.overheal)}.`
+        );
+
+        pushEventCueToFirebase({
+          healTargetId: unit.id,
+          healLabel: loseOhLabel,
+          healAnim: 'anim-shake',
+          healColor: '#f87171'
+        });
+      }
     }
 
     // ==========================================
@@ -1344,8 +1389,8 @@
               </button>
             </div>
 
-            <!-- Bottom Gradient Overlay with Live Total Damage & Defense Pills -->
-            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-[#0e111b] via-[#0e111b]/80 to-transparent px-2.5 pt-5 pb-1.5 flex items-center justify-between gap-1.5">
+            <!-- Bottom Overlay with Live Total Damage & Defense Pills (No Gradient) -->
+            <div class="absolute bottom-0 inset-x-0 px-2.5 pb-1.5 flex items-center justify-between gap-1.5">
               <div class="flex items-center gap-1.5 bg-black/75 border border-rose-500/40 rounded-md px-2 py-0.5" title="Dano Total Calculado (Base 200 + Grau/Raridade + Bônus + Multiplicador + Crítico)">
                 <i class="fa-solid fa-burst text-rose-400 text-[10px]"></i>
                 <span class="text-[10px] text-slate-400 uppercase font-tech">Dano:</span>
@@ -1410,9 +1455,9 @@
                     style="width: ${vigPct}%"></div>
                 </div>
 
-                <!-- Heal Controls -->
+                <!-- Heal Controls (aceita valores positivos e negativos) -->
                 <div class="flex items-center gap-1 pt-0.5">
-                  <input type="number" min="0" step="5" data-input="healValue" value="${unit.healValue}"
+                  <input type="number" step="5" data-input="healValue" value="${unit.healValue}"
                     class="w-14 px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-xs font-tech font-bold text-white text-center focus:border-emerald-500 focus:outline-none" />
                   <select data-input="healMode" class="px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-[11px] text-slate-300 focus:outline-none">
                     <option value="percent" ${unit.healMode === 'percent' ? 'selected' : ''}>% Vida</option>
@@ -1421,7 +1466,7 @@
                   <button type="button" data-action="heal"
                     class="flex-1 py-0.5 px-2 rounded bg-emerald-600/85 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-[11px] transition flex items-center justify-center gap-1 shadow-sm">
                     <i class="fa-solid fa-heart-pulse text-[10px]"></i>
-                    <span>Curar</span>
+                    <span>Aplicar</span>
                   </button>
                 </div>
               </div>
@@ -1443,9 +1488,9 @@
                     style="width: ${ohPct}%"></div>
                 </div>
 
-                <!-- Overheal Controls -->
+                <!-- Overheal Controls (aceita valores positivos e negativos) -->
                 <div class="flex items-center gap-1 pt-0.5">
-                  <input type="number" min="0" step="5" data-input="overhealValue" value="${unit.overhealValue ?? 25}"
+                  <input type="number" step="5" data-input="overhealValue" value="${unit.overhealValue ?? 25}"
                     class="w-14 px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-xs font-tech font-bold text-white text-center focus:border-sky-500 focus:outline-none" />
                   <select data-input="overhealMode" class="px-1.5 py-0.5 rounded bg-[#121622] border border-slate-700 text-[11px] text-slate-300 focus:outline-none">
                     <option value="percent" ${(unit.overhealMode || 'percent') === 'percent' ? 'selected' : ''}>% Vida</option>
@@ -1454,7 +1499,7 @@
                   <button type="button" data-action="overheal"
                     class="flex-1 py-0.5 px-2 rounded bg-sky-600/85 hover:bg-sky-500 active:scale-95 text-white font-semibold text-[11px] transition flex items-center justify-center gap-1 shadow-sm">
                     <i class="fa-solid fa-shield text-[10px]"></i>
-                    <span>Adicionar</span>
+                    <span>Aplicar</span>
                   </button>
                 </div>
               </div>
@@ -1734,11 +1779,11 @@
         }
         updateCardVitalsDOM(unit);
       } else if (inputType === 'healValue') {
-        unit.healValue = Math.floor(parseFloat(e.target.value) || 0);
+        unit.healValue = Math.trunc(parseFloat(e.target.value) || 0);
       } else if (inputType === 'healMode') {
         unit.healMode = e.target.value;
       } else if (inputType === 'overhealValue') {
-        unit.overhealValue = Math.floor(parseFloat(e.target.value) || 0);
+        unit.overhealValue = Math.trunc(parseFloat(e.target.value) || 0);
       } else if (inputType === 'overhealMode') {
         unit.overhealMode = e.target.value;
       } else if (inputType === 'dmgGrade') {
